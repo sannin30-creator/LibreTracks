@@ -622,6 +622,7 @@ const en = {
       languageSystemDefault: "Sistema / System Default",
       languageEnglish: "English",
       languageSpanish: "Español",
+      languageRussian: "Русский",
       tabDiagnostics: "Diagnostics",
       tabShortcuts: "Shortcuts",
       audioMulticoreProcessing: "Multicore processing",

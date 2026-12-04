@@ -609,6 +609,7 @@ const es = {
       languageSystemDefault: "Sistema / System Default",
       languageEnglish: "English",
       languageSpanish: "Español",
+      languageRussian: "Русский",
       tabDiagnostics: "Diagnóstico",
       tabShortcuts: "Atajos",
       audioMulticoreProcessing: "Procesamiento multinúcleo",

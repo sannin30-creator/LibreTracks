@@ -2230,7 +2230,7 @@ export function normalizeAppSettings(settings: AppSettings): AppSettings {
     enabledOutputChannels: enabledOutputChannels.length
       ? enabledOutputChannels
       : DEFAULT_APP_SETTINGS.enabledOutputChannels,
-    locale: locale === "en" || locale === "es" ? locale : null,
+    locale: locale === "en" || locale === "es" || locale === "ru" ? locale : null,
     metronomeEnabled: Boolean(settings.metronomeEnabled),
     metronomeVolume,
     metronomeOutput,

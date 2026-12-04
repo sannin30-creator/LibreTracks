@@ -3,7 +3,7 @@ import type { AppLanguage } from "./i18n";
 export const RELEASES_API_URL =
   "https://api.github.com/repos/otonielpv/LibreTracks/releases/latest";
 
-/** Localized download page: `/download/` for English, `/es/download/` for Spanish. */
+/** Localized download page: `/download/` for English (and Russian, which has no site translation), `/es/download/` for Spanish. */
 export function downloadsPageUrl(language: AppLanguage): string {
   return language === "es"
     ? "https://libretracks.com/es/download/"
@@ -59,18 +59,22 @@ export function isNewerVersion(remote: string, current: string): boolean {
   return compareVersions(remote, current) > 0;
 }
 
+const EN_SECTION_HEADINGS: RegExp[] = [
+  /^#{1,3}\s*What['’]s\s+New\s+in\s+v?\d+\.\d+\.\d+/i,
+  /^#{1,3}\s*What['’]s\s+New/i,
+  /^#{1,3}\s*Changes/i,
+  /^#{1,3}\s*Release\s+Notes/i,
+];
+
 const SECTION_HEADINGS: Record<AppLanguage, RegExp[]> = {
   es: [
     /^#{1,3}\s*Novedades(?:\s+de)?\s+v?\d+\.\d+\.\d+/i,
     /^#{1,3}\s*Novedades/i,
     /^#{1,3}\s*Cambios/i,
   ],
-  en: [
-    /^#{1,3}\s*What['’]s\s+New\s+in\s+v?\d+\.\d+\.\d+/i,
-    /^#{1,3}\s*What['’]s\s+New/i,
-    /^#{1,3}\s*Changes/i,
-    /^#{1,3}\s*Release\s+Notes/i,
-  ],
+  en: EN_SECTION_HEADINGS,
+  // Release notes are published in English and Spanish only.
+  ru: EN_SECTION_HEADINGS,
 };
 
 const ANY_HEADING = /^#{1,3}\s+/;

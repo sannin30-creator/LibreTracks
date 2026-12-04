@@ -1120,11 +1120,13 @@ export function TransportPanelContent() {
     [t],
   );
   const translateLanguageName = useCallback(
-    (language: "en" | "es") => {
+    (language: "en" | "es" | "ru") => {
       return i18n.t(
         language === "es"
           ? "transport.settingsModal.languageSpanish"
-          : "transport.settingsModal.languageEnglish",
+          : language === "ru"
+            ? "transport.settingsModal.languageRussian"
+            : "transport.settingsModal.languageEnglish",
       );
     },
     [i18n],
@@ -1827,7 +1829,9 @@ export function TransportPanelContent() {
           savedSettings.locale
             ? i18n.t("transport.status.settingsLanguageUpdated", {
                 name: translateLanguageName(
-                  savedSettings.locale === "es" ? "es" : "en",
+                  savedSettings.locale === "es" || savedSettings.locale === "ru"
+                    ? savedSettings.locale
+                    : "en",
                 ),
               })
             : i18n.t("transport.status.settingsLanguageSystem"),

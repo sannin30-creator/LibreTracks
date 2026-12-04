@@ -4,12 +4,17 @@ import { isTauriApp, setUiLanguage } from "@libretracks/shared/desktopApi";
 
 import en from "./en";
 import es from "./es";
+import ru from "./ru";
 
-export type AppLanguage = "en" | "es";
+export type AppLanguage = "en" | "es" | "ru";
 
 export function getSystemLanguage(): AppLanguage {
   if (typeof navigator !== "undefined" && navigator.language.toLowerCase().startsWith("es")) {
     return "es";
+  }
+
+  if (typeof navigator !== "undefined" && navigator.language.toLowerCase().startsWith("ru")) {
+    return "ru";
   }
 
   return "en";
@@ -21,6 +26,7 @@ void i18n
     resources: {
       en: { translation: en },
       es: { translation: es },
+      ru: { translation: ru },
     },
     lng: getSystemLanguage(),
     fallbackLng: "en",

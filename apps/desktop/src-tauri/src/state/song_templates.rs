@@ -59,13 +59,17 @@ pub(crate) const NO_TEMPLATE: &str = "none";
 /// grupos, sus colores y sus alias son `TRACK_COLOR_GROUPS`, los mismos con
 /// los que se colorea una pista por su nombre.
 pub(crate) fn builtin_band_template(locale: Option<&str>) -> Vec<Track> {
-    let spanish = locale == Some("es");
     TRACK_COLOR_GROUPS
         .iter()
         .map(|group| Track {
             eq: None,
             id: format!("builtin_{}", group.id),
-            name: if spanish { group.name_es } else { group.name_en }.to_string(),
+            name: match locale {
+                Some("es") => group.name_es,
+                Some("ru") => group.name_ru,
+                _ => group.name_en,
+            }
+            .to_string(),
             kind: group.kind,
             parent_track_id: None,
             volume: 1.0,

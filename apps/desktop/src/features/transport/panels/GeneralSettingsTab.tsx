@@ -30,6 +30,7 @@ export function GeneralSettingsTab({ selectedLocale, onLocaleChange, disabled }:
           </option>
           <option value="en">{t("transport.settingsModal.languageEnglish")}</option>
           <option value="es">{t("transport.settingsModal.languageSpanish")}</option>
+          <option value="ru">{t("transport.settingsModal.languageRussian")}</option>
         </select>
       </label>
 

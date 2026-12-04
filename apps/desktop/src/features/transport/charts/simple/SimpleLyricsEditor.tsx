@@ -45,7 +45,9 @@ export function SimpleLyricsEditor({
   onSaveToPlanningCenter,
 }: SimpleLyricsEditorProps) {
   const { t, i18n } = useTranslation() as ReturnType<typeof useTranslation> & { i18n?: { language?: string } };
-  const language: "es" | "en" = i18n?.language?.startsWith("en") ? "en" : "es";
+  // Russian has no section-name set of its own yet: use the English one.
+  const language: "es" | "en" =
+    i18n?.language?.startsWith("en") || i18n?.language?.startsWith("ru") ? "en" : "es";
   const parts = useMemo(() => chartParts(chart, markers), [chart, markers]);
   const hasMarkers = useMemo(() => markers.some((marker) => !marker.id.includes("~")), [markers]);
   // One row per marker, in song order, each with its own lyrics.

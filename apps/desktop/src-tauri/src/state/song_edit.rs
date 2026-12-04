@@ -59,6 +59,7 @@ pub(super) fn ui_locale(audio: &AudioController) -> Option<String> {
 pub(super) fn default_region_name(locale: Option<&str>, index: usize) -> String {
     match locale {
         Some("es") => format!("Canción {}", index + 1),
+        Some("ru") => format!("Песня {}", index + 1),
         _ => format!("Song {}", index + 1),
     }
 }
