@@ -94,6 +94,8 @@ import {
   useLiveMusicalContext,
 } from "./liveWidgets";
 import { LyricsWidget } from "./lyricsWidget";
+import { TabWidget } from "./tabWidget";
+import { ROLE_IDS, buildRoleLayout, roleLabel, writeStoredRole, readStoredRole, type RoleId } from "./roles";
 import { FEATURE_FLAGS } from "@libretracks/shared/featureFlags";
 import {
   DEFAULT_METRONOME_WIDGET_HEIGHT,
@@ -3287,6 +3289,11 @@ function LyricsWidgetLive() {
   );
 }
 
+function TabWidgetLive() {
+  const songView = useRemoteSyncStore((state) => state.songView);
+  return <TabWidget songView={songView} getPositionSeconds={readRemotePositionSeconds} />;
+}
+
 function useActiveRegionId(): string | null {
   const songView = useRemoteSyncStore((state) => state.songView);
   const [activeRegionId, setActiveRegionId] = useState<string | null>(null);
@@ -4287,6 +4294,7 @@ const WIDGET_REGISTRY: Record<WidgetType, WidgetDefinition> = {
   currentKey: { labelKey: "widgetKey", Component: CurrentKeyWidgetHost, defaultW: 4, defaultH: 4 },
   // Behind a flag: off, the palette does not offer it (see featureFlags).
   lyrics: { labelKey: "widgetLyrics", Component: LyricsWidgetHost, defaultW: 12, defaultH: 20, palette: FEATURE_FLAGS.lyrics },
+  tablature: { labelKey: "widgetTablature", Component: TabWidgetLive, defaultW: 24, defaultH: 18 },
   progressMarker: { labelKey: "widgetProgressMarker", Component: ProgressToMarkerWidgetHost, defaultW: 4, defaultH: 4 },
   progressSong: { labelKey: "widgetProgressSong", Component: ProgressToSongWidgetHost, defaultW: 4, defaultH: 4 },
   countdownMarkerBars: { labelKey: "widgetCountdownMarker", Component: CountdownMarkerBarsHost, defaultW: 4, defaultH: 4 },
@@ -4329,6 +4337,7 @@ const WIDGET_CATEGORY: Record<WidgetType, WidgetCategory> = {
   songHeader: "songs",
   clipList: "songs",
   lyrics: "songs",
+  tablature: "songs",
   mixer: "mixer",
   mixerSongFilter: "mixer",
   mixerSongMaster: "mixer",
@@ -5736,6 +5745,17 @@ export function App() {
     setEditing(false);
   }, []);
 
+  const [role, setRole] = useState<RoleId | "">(() => readStoredRole());
+  const applyRole = useCallback((id: RoleId) => {
+    const name = roleLabel(id);
+    if (!window.confirm(STRINGS.rolesConfirm.replace("{role}", name))) return;
+    const next = buildRoleLayout(id, currentLayoutPresetProfile());
+    writeStoredRole(id);
+    setRole(id);
+    setLayout(next);
+    writeStoredLayout(next);
+  }, []);
+
   const resetLayout = useCallback(() => {
     const fresh = defaultLayout(currentLayoutPresetProfile());
     clearStoredLayout();
@@ -5864,6 +5884,22 @@ export function App() {
               </button>
             </div>
             <div className="layout-edit-toolbar-actions">
+              <select
+                className="layout-role-select"
+                aria-label={STRINGS.rolesLabel}
+                value={role}
+                onChange={(event) => {
+                  const chosen = event.target.value as RoleId | "";
+                  if (chosen) applyRole(chosen);
+                }}
+              >
+                <option value="">{STRINGS.rolesChoose}</option>
+                {ROLE_IDS.map((id) => (
+                  <option key={id} value={id}>
+                    {roleLabel(id)}
+                  </option>
+                ))}
+              </select>
               <button type="button" className="layout-reset-button" onClick={exportLayout}>
                 {STRINGS.exportLayout}
               </button>

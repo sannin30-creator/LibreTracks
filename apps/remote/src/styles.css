@@ -6836,3 +6836,149 @@ button {
   background: rgb(255 180 84 / 0.16);
   color: #ffb454;
 }
+
+/* ---------------------------------------------------------------- tablature widget (StageTracks RU) */
+.tab-widget {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  height: 100%;
+  min-height: 0;
+  padding: 0.5rem;
+  box-sizing: border-box;
+  color: var(--text);
+  overflow: auto;
+}
+.tab-widget-empty {
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  opacity: 0.85;
+}
+.tab-file-input {
+  display: none;
+}
+.tab-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 0.9rem;
+  align-items: flex-end;
+}
+.tab-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  font-size: 0.7rem;
+  opacity: 0.95;
+}
+.tab-field select {
+  max-width: 11rem;
+  min-height: 2rem;
+}
+.tab-stepper {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+.tab-stepper button,
+.tab-button {
+  min-width: 2rem;
+  min-height: 2rem;
+  padding: 0 0.6rem;
+  border: 1px solid var(--accent);
+  border-radius: 0.4rem;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+}
+.tab-stepper button.is-active {
+  background: var(--accent);
+  color: #06201c;
+}
+.tab-stepper output {
+  min-width: 1.6rem;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.tab-button-small {
+  min-height: 1.8rem;
+  font-size: 0.72rem;
+}
+.tab-bars {
+  display: flex;
+  gap: 0.35rem;
+  align-items: flex-start;
+}
+.tab-bar {
+  position: relative;
+  flex: 1 1 0;
+  min-width: 0;
+}
+.tab-bar svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.tab-bar-number {
+  font-size: 0.65rem;
+  opacity: 0.75;
+  padding-left: 0.1rem;
+}
+.tab-string {
+  stroke: rgb(229 226 225 / 0.45);
+  stroke-width: 1;
+}
+.tab-barline {
+  stroke: rgb(229 226 225 / 0.8);
+  stroke-width: 1.4;
+}
+.tab-note-bg {
+  fill: #121313;
+}
+.tab-note {
+  fill: var(--text);
+  font-size: 11px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.tab-note.is-tied {
+  opacity: 0.55;
+}
+.tab-drum-hit {
+  fill: var(--text);
+}
+.tab-lane-name {
+  fill: rgb(229 226 225 / 0.55);
+  font-size: 8px;
+}
+.tab-playhead {
+  stroke: var(--accent);
+  stroke-width: 2;
+}
+.tab-outside {
+  font-size: 0.75rem;
+  opacity: 0.75;
+}
+.tab-footer {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: auto;
+  font-size: 0.72rem;
+}
+.tab-title {
+  flex: 1 1 auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  opacity: 0.8;
+}
+.tab-message {
+  margin: 0;
+  font-size: 0.72rem;
+  color: #ffb4a8;
+}
+.layout-role-select {
+  min-height: 2rem;
+  max-width: 11rem;
+}
