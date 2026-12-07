@@ -103,6 +103,8 @@ export type DrawnNote = {
   row: number;
   label: string;
   tied: boolean;
+  /** Moved an octave by re-tuning. */
+  shifted?: boolean;
 };
 
 export const DRUM_LANES = ["C", "R", "H", "S", "T", "K"] as const;
@@ -164,7 +166,7 @@ export function drawMeasure(track: TabTrack, measureIndex: number, measure: TabM
         if (lane === null) continue;
         drawn.push({ x, row: DRUM_LANES.indexOf(lane), label: "●", tied: false });
       } else {
-        drawn.push({ x, row: note.string - 1, label: noteLabel(note), tied: note.tied });
+        drawn.push({ x, row: note.string - 1, label: noteLabel(note), tied: note.tied, shifted: note.shifted });
       }
     }
   }
@@ -265,4 +267,354 @@ export function unpackTab(text: string): TabSong | null {
   } catch {
     return null;
   }
+}
+
+/* ---------------------------------------------------- pitch, tuning, notes */
+
+export const MAX_FRET = 24;
+
+const SHARP_NAMES = ["C", "C♯", "D", "D♯", "E", "F", "F♯", "G", "G♯", "A", "A♯", "B"];
+const FLAT_NAMES = ["C", "D♭", "D", "E♭", "E", "F", "G♭", "G", "A♭", "A", "B♭", "B"];
+
+export function noteName(midi: number, flats: boolean, withOctave = false): string {
+  const names = flats ? FLAT_NAMES : SHARP_NAMES;
+  const name = names[((midi % 12) + 12) % 12];
+  return withOctave ? name + (Math.floor(midi / 12) - 1) : name;
+}
+
+/** Sounding pitch (MIDI) of a note: open string + capo + fret. */
+export function pitchOf(track: TabTrack, note: TabNote, tuning: readonly number[] = track.tuning): number {
+  const open = tuning[note.string - 1];
+  return (open ?? 0) + track.capo + note.fret;
+}
+
+export type TuningPreset = { id: string; label: string; tuning: number[] };
+
+/** Strings are listed from the highest (string 1) to the lowest, as in Guitar Pro. */
+export const TUNING_PRESETS: readonly TuningPreset[] = [
+  { id: "guitar6", label: "Guitar 6: E A D G B E", tuning: [64, 59, 55, 50, 45, 40] },
+  { id: "dropD", label: "Guitar 6: Drop D", tuning: [64, 59, 55, 50, 45, 38] },
+  { id: "halfDown", label: "Guitar 6: E♭ (half step down)", tuning: [63, 58, 54, 49, 44, 39] },
+  { id: "dadgad", label: "Guitar 6: DADGAD", tuning: [62, 57, 55, 50, 45, 38] },
+  { id: "guitar7", label: "Guitar 7: B E A D G B E", tuning: [64, 59, 55, 50, 45, 40, 35] },
+  { id: "bass4", label: "Bass 4: E A D G", tuning: [43, 38, 33, 28] },
+  { id: "bass5", label: "Bass 5: B E A D G", tuning: [43, 38, 33, 28, 23] },
+  { id: "bass4drop", label: "Bass 4: Drop D", tuning: [43, 38, 33, 26] },
+  { id: "ukulele", label: "Ukulele: A E C G", tuning: [69, 64, 60, 67] },
+];
+
+/**
+ * Re-fret a track for other strings. Every note keeps its sounding pitch; if
+ * the new strings cannot play it (a low B on a 4-string bass) it is moved an
+ * octave and marked `shifted`. The string closest to the original one wins,
+ * so the hand stays in the same area of the neck.
+ */
+export function retuneTrack(track: TabTrack, tuning: readonly number[]): TabTrack {
+  const strings = tuning.length;
+  if (strings === 0) return track;
+  const lowestPlayable = Math.min(...tuning) + 0;
+  const highestPlayable = Math.max(...tuning) + MAX_FRET;
+  const measures = track.measures.map((beats) =>
+    beats.map((beat) => {
+      const seen = new Set<string>();
+      const notes: TabNote[] = [];
+      for (const note of beat.notes) {
+        if (note.dead) {
+          notes.push({ ...note, string: Math.min(note.string, strings) });
+          continue;
+        }
+        let pitch = pitchOf(track, note);
+        let shifted = false;
+        while (pitch < lowestPlayable) {
+          pitch += 12;
+          shifted = true;
+        }
+        while (pitch > highestPlayable) {
+          pitch -= 12;
+          shifted = true;
+        }
+        const wanted = Math.min(note.string, strings); // 1-based, clamped
+        let best = -1;
+        let bestCost = Infinity;
+        for (let s = 0; s < strings; s += 1) {
+          const fret = pitch - tuning[s];
+          if (fret < 0 || fret > MAX_FRET) continue;
+          const cost = Math.abs(s + 1 - wanted) * 3 + fret * 0.15;
+          if (cost < bestCost) {
+            bestCost = cost;
+            best = s;
+          }
+        }
+        if (best < 0) continue;
+        const key = best + ":" + (pitch - tuning[best]);
+        if (seen.has(key)) continue;
+        seen.add(key);
+        notes.push({ string: best + 1, fret: pitch - tuning[best], tied: note.tied, dead: false, shifted });
+      }
+      return { ...beat, notes };
+    }),
+  );
+  return { ...track, stringCount: strings, tuning: [...tuning], capo: 0, measures };
+}
+
+/* -------------------------------------------------------- standard notation */
+
+export type StaffNote = {
+  x: number;
+  /** Diatonic steps above the bottom line of the staff (can be negative / above the top). */
+  step: number;
+  accidental: "" | "♯" | "♭";
+  /** Quarter notes; >= 2 draws a hollow head, < 4 a stem. */
+  length: number;
+};
+
+const NATURAL_STEPS = [0, 0, 1, 1, 2, 3, 3, 4, 4, 5, 5, 6]; // letter index (C D E F G A B) per semitone, sharp spelling
+const FLAT_STEPS = [0, 1, 1, 2, 2, 3, 4, 4, 5, 5, 6, 6];
+const ACCIDENTAL_SHARP = [0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 1, 0];
+const ACCIDENTAL_FLAT = [0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 1, 0];
+
+export type Clef = "treble" | "bass";
+
+/** Bass clef for low instruments (lowest string below E2), otherwise treble. */
+export function clefFor(track: TabTrack): Clef {
+  const lowest = Math.min(...track.tuning, 200);
+  return lowest < 40 && track.stringCount <= 5 ? "bass" : "treble";
+}
+
+/**
+ * Written pitch is an octave above sounding pitch for guitar and bass.
+ * Bottom line of the treble staff is E4 (MIDI 64), of the bass staff G2 (MIDI 43).
+ */
+export function staffStep(midi: number, clef: Clef, flats: boolean): { step: number; accidental: "" | "♯" | "♭" } {
+  const written = midi + 12;
+  const octave = Math.floor(written / 12);
+  const semitone = ((written % 12) + 12) % 12;
+  const letter = flats ? FLAT_STEPS[semitone] : NATURAL_STEPS[semitone];
+  const accidental = (flats ? ACCIDENTAL_FLAT : ACCIDENTAL_SHARP)[semitone] ? (flats ? "♭" : "♯") : "";
+  const absolute = octave * 7 + letter; // diatonic number, C0 = 0
+  const bottom = clef === "treble" ? 4 * 7 + 2 : 2 * 7 + 4; // E4, G2
+  return { step: absolute - bottom, accidental };
+}
+
+export function drawStaff(
+  track: TabTrack,
+  measureIndex: number,
+  measure: TabMeasure,
+  flats: boolean,
+): StaffNote[] {
+  const beats = track.measures[measureIndex];
+  if (!beats) return [];
+  const clef = clefFor(track);
+  const out: StaffNote[] = [];
+  for (const beat of beats) {
+    if (beat.rest || beat.notes.length === 0) continue;
+    const x = Math.min(1, Math.max(0, beat.start / measure.lengthQuarters));
+    for (const note of beat.notes) {
+      if (note.dead) continue;
+      const { step, accidental } = staffStep(pitchOf(track, note), clef, flats);
+      out.push({ x, step, accidental, length: beat.length });
+    }
+  }
+  return out;
+}
+
+/* -------------------------------------------------------------------- chords */
+
+type ChordShape = { suffix: string; intervals: number[]; cost: number };
+
+// Deliberately short: a wrong exotic name is worse than a plain one.
+const CHORD_SHAPES: readonly ChordShape[] = [
+  { suffix: "", intervals: [0, 4, 7], cost: 0 },
+  { suffix: "m", intervals: [0, 3, 7], cost: 0 },
+  { suffix: "5", intervals: [0, 7], cost: 0.05 },
+  { suffix: "7", intervals: [0, 4, 7, 10], cost: 0.12 },
+  { suffix: "m7", intervals: [0, 3, 7, 10], cost: 0.12 },
+  { suffix: "sus4", intervals: [0, 5, 7], cost: 0.15 },
+];
+
+export type ChordLabel = { x: number; name: string };
+
+/** Name a set of weighted pitch classes (index 0..11); the lowest note is the favoured root. */
+export function nameChord(
+  weights: readonly number[],
+  bassPitchClass: number,
+  flats: boolean,
+): { name: string; score: number } | null {
+  const total = weights.reduce((a, b) => a + b, 0);
+  if (total <= 0) return null;
+  let best: { name: string; score: number } | null = null;
+  for (let root = 0; root < 12; root += 1) {
+    if (weights[root] <= 0) continue; // the root must actually sound
+    for (const shape of CHORD_SHAPES) {
+      let inside = 0;
+      for (const interval of shape.intervals) inside += weights[(root + interval) % 12];
+      const outside = total - inside;
+      const missing = shape.intervals.filter((i) => weights[(root + i) % 12] <= 0).length;
+      let score = (inside - 0.9 * outside) / total - 0.15 * missing - shape.cost;
+      if (root === bassPitchClass) score += 0.3;
+      if (!best || score > best.score) best = { name: noteName(root, flats) + shape.suffix, score };
+    }
+  }
+  return best && best.score > 0.35 ? best : null;
+}
+
+function pieceChord(
+  song: TabSong,
+  trackIndexes: readonly number[],
+  measureIndex: number,
+  from: number,
+  to: number,
+  flats: boolean,
+): { name: string; score: number } | null {
+  const weights = new Array<number>(12).fill(0);
+  let bass = 200;
+  let bassClass = -1;
+  for (const index of trackIndexes) {
+    const track = song.tracks[index];
+    if (!track || track.isPercussion) continue;
+    for (const beat of track.measures[measureIndex] ?? []) {
+      if (beat.rest || beat.start >= to || beat.start + beat.length <= from) continue;
+      const overlap = Math.min(to, beat.start + beat.length) - Math.max(from, beat.start);
+      for (const note of beat.notes) {
+        if (note.dead) continue;
+        const pitch = pitchOf(track, note);
+        const cls = ((pitch % 12) + 12) % 12;
+        weights[cls] += overlap * (pitch < 55 ? 1.5 : 1);
+        if (pitch < bass) {
+          bass = pitch;
+          bassClass = cls;
+        }
+      }
+    }
+  }
+  return nameChord(weights, bassClass, flats);
+}
+
+/** Tracks used for chord guessing when the player has not chosen: pitched tracks with at most 6 strings. */
+export function defaultChordTracks(song: TabSong): number[] {
+  const picked = song.tracks.filter((t) => !t.isPercussion && t.stringCount <= 6).map((t) => t.index);
+  if (picked.length > 0) return picked;
+  return song.tracks.filter((t) => !t.isPercussion).map((t) => t.index);
+}
+
+/**
+ * Chord symbols for one bar, guessed from the notes (not the author's chart).
+ * One symbol per bar, two only when both halves clearly name different chords.
+ */
+export function chordsForMeasure(
+  song: TabSong,
+  measureIndex: number,
+  flats: boolean,
+  previous: string | null,
+  trackIndexes: readonly number[],
+): { labels: ChordLabel[]; last: string | null } {
+  const measure = song.measures[measureIndex];
+  if (!measure) return { labels: [], last: previous };
+  const labels: ChordLabel[] = [];
+  const half = measure.lengthQuarters / 2;
+  const first = pieceChord(song, trackIndexes, measureIndex, 0, half, flats);
+  const second = pieceChord(song, trackIndexes, measureIndex, half, measure.lengthQuarters, flats);
+  const whole = pieceChord(song, trackIndexes, measureIndex, 0, measure.lengthQuarters, flats);
+  let last = previous;
+  if (first && second && first.name !== second.name && first.score > 0.6 && second.score > 0.6) {
+    if (first.name !== last) labels.push({ x: 0, name: first.name });
+    labels.push({ x: 0.5, name: second.name });
+    last = second.name;
+  } else if (whole) {
+    if (whole.name !== last) labels.push({ x: 0, name: whole.name });
+    last = whole.name;
+  }
+  return { labels, last };
+}
+
+/** Chord symbols for every bar; each bar starts with the chord that is sounding (carried over). */
+export function buildChordMap(song: TabSong, trackIndexes: readonly number[], flats: boolean): ChordLabel[][] {
+  const map: ChordLabel[][] = [];
+  let last: string | null = null;
+  for (let i = 0; i < song.measures.length; i += 1) {
+    const result = chordsForMeasure(song, i, flats, last, trackIndexes);
+    let labels = result.labels;
+    if (last && (labels.length === 0 || labels[0].x > 0)) labels = [{ x: 0, name: last }, ...labels];
+    map.push(labels);
+    last = result.last;
+  }
+  return map;
+}
+
+/* ------------------------------------------- project track <-> tab track */
+
+export type TabTrackInfo = { name: string; perc: boolean; strings: number; lowest: number };
+export type TabSourceRef = { fileId: string; track: number };
+
+export function infoOfTrack(track: TabTrack): TabTrackInfo {
+  return {
+    name: track.name,
+    perc: track.isPercussion,
+    strings: track.stringCount,
+    lowest: track.tuning.length > 0 ? Math.min(...track.tuning) : 0,
+  };
+}
+
+type Category = "drums" | "bass" | "guitar" | "keys" | "other";
+
+/** Category of a PROJECT track from its name (Russian, English, Spanish keywords). */
+export function categoryOfName(name: string): Category {
+  const n = name.toLowerCase();
+  if (/бараб|ударн|бочк|перкус|драм|тарелк|хэт|хайхэт|томы|drum|kick|snare|hat|perc|batter|bombo|caja/.test(n)) return "drums";
+  if (/бас|bass|bajo/.test(n)) return "bass";
+  // Keys before guitar: "соло синтезатор" is a synth, not a guitar solo.
+  if (/клав|piano|пиан|синт|synth|keys|key\b|орган|organ|pad|пэд|тесл|strings|скрип|струн/.test(n)) return "keys";
+  if (/гитар|гит\b|guitar|gtr|riff|рифф|соло|solo|сольн|acoust|акуст|guitarra/.test(n)) return "guitar";
+  return "other";
+}
+
+/** Category of a TAB track from what Guitar Pro knows about it. */
+export function categoryOfTabTrack(info: TabTrackInfo): Category {
+  if (info.perc) return "drums";
+  if (info.strings >= 4 && info.strings <= 5 && info.lowest < 40) return "bass";
+  if (info.strings >= 6 && info.strings <= 6) return "guitar";
+  if (info.strings >= 7) return "keys";
+  return "other";
+}
+
+function words(text: string): string[] {
+  return text.toLowerCase().split(/[^a-zа-яё0-9]+/i).filter((word) => word.length > 2);
+}
+
+/**
+ * Suggest which tab track belongs to each project track. Only a suggestion:
+ * the player confirms or edits every row. A tab track may serve several
+ * project tracks (all the drum tracks share the drum tab).
+ */
+export function autoMatchTracks(
+  projectTracks: readonly { id: string; name: string }[],
+  files: readonly { id: string; tracks: readonly TabTrackInfo[] }[],
+): Record<string, TabSourceRef> {
+  const candidates: { ref: TabSourceRef; info: TabTrackInfo; category: Category }[] = [];
+  for (const file of files) {
+    file.tracks.forEach((info, track) => {
+      candidates.push({ ref: { fileId: file.id, track }, info, category: categoryOfTabTrack(info) });
+    });
+  }
+  const used = new Set<string>();
+  const result: Record<string, TabSourceRef> = {};
+  for (const projectTrack of projectTracks) {
+    const category = categoryOfName(projectTrack.name);
+    if (category === "other") continue;
+    const own = words(projectTrack.name);
+    const pool = candidates.filter((candidate) => candidate.category === category);
+    if (pool.length === 0) continue;
+    const scored = pool.map((candidate) => {
+      const key = `${candidate.ref.fileId}:${candidate.ref.track}`;
+      const overlap = words(candidate.info.name).filter((word) => own.includes(word)).length;
+      // All drum tracks of a project share the main drum tab; other parts prefer an unused tab track.
+      const freshness = category === "drums" || !used.has(key) ? 1 : 0;
+      return { candidate, key, score: overlap * 3 + freshness };
+    });
+    scored.sort((left, right) => right.score - left.score);
+    const best = scored[0];
+    used.add(best.key);
+    result[projectTrack.id] = best.candidate.ref;
+  }
+  return result;
 }

@@ -14,6 +14,8 @@ export type TabNote = {
   /** Tied to the previous note of the same string (no new attack). */
   tied: boolean;
   dead: boolean;
+  /** Set by re-tuning: the pitch did not fit the new strings and moved an octave. */
+  shifted?: boolean;
 };
 
 export type TabBeat = {
