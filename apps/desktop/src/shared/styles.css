@@ -1253,7 +1253,8 @@ html.lt-ios body {
 
 .lt-side-nav {
   box-sizing: border-box;
-  width: 5rem;
+  /* A little wider than the original 5rem: Russian labels ("БИБЛИОТЕКА") are longer. */
+  width: 5.4rem;
   flex-shrink: 0;
   display: flex;
   flex-direction: column;
@@ -1272,9 +1273,10 @@ html.lt-ios body {
   padding: 0.8rem 0.2rem;
   background: transparent;
   color: rgb(var(--lt-c-bacac5, 186 202 197) / 0.55);
-  font: 600 10px/1.1 "Space Grotesk", sans-serif;
-  letter-spacing: 0.14em;
-  overflow-wrap: anywhere;
+  font: 600 9px/1.1 "Space Grotesk", sans-serif;
+  letter-spacing: 0.06em;
+  /* Break a word only if it does not fit at all (it used to split "БИБЛИОТЕКА" in the middle). */
+  overflow-wrap: break-word;
   text-align: center;
   text-transform: uppercase;
 }

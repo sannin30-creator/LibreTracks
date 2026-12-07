@@ -618,3 +618,69 @@ export function autoMatchTracks(
   }
   return result;
 }
+
+/* --------------------------------------------------------- drum notation */
+
+export type PercussionNote = {
+  x: number;
+  /** Staff steps above the bottom line: 0 line, 1 space, 2 line... (negative below). */
+  step: number;
+  /** x = cymbal / hat, o = drum head. */
+  head: "x" | "o";
+  length: number;
+};
+
+/** General MIDI drum note -> position and notehead on the standard 5-line percussion staff. */
+export function percussionPosition(midiNote: number): { step: number; head: "x" | "o" } | null {
+  switch (midiNote) {
+    case 35:
+    case 36:
+      return { step: 1, head: "o" }; // kick: bottom space
+    case 38:
+    case 40:
+      return { step: 5, head: "o" }; // snare: third space
+    case 37:
+    case 39:
+      return { step: 5, head: "x" }; // side stick / clap
+    case 41:
+    case 43:
+      return { step: 3, head: "o" }; // floor / low tom
+    case 45:
+    case 47:
+      return { step: 6, head: "o" }; // mid tom
+    case 48:
+    case 50:
+      return { step: 7, head: "o" }; // high tom
+    case 42:
+    case 46:
+      return { step: 9, head: "x" }; // hi-hat (closed / open)
+    case 44:
+      return { step: -1, head: "x" }; // pedal hi-hat
+    case 51:
+    case 53:
+    case 59:
+      return { step: 10, head: "x" }; // ride
+    case 49:
+    case 52:
+    case 55:
+    case 57:
+      return { step: 11, head: "x" }; // crash
+    default:
+      return null;
+  }
+}
+
+export function drawPercussionStaff(track: TabTrack, measureIndex: number, measure: TabMeasure): PercussionNote[] {
+  const beats = track.measures[measureIndex];
+  if (!beats) return [];
+  const out: PercussionNote[] = [];
+  for (const beat of beats) {
+    if (beat.rest || beat.notes.length === 0) continue;
+    const x = Math.min(1, Math.max(0, beat.start / measure.lengthQuarters));
+    for (const note of beat.notes) {
+      const place = percussionPosition(note.fret);
+      if (place) out.push({ x, step: place.step, head: place.head, length: beat.length });
+    }
+  }
+  return out;
+}

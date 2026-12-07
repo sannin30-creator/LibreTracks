@@ -19,6 +19,7 @@ import {
   defaultChordTracks,
   defaultTrackIndex,
   drawMeasure,
+  drawPercussionStaff,
   drawStaff,
   autoMatchTracks,
   infoOfTrack,
@@ -200,6 +201,53 @@ const BarView = memo(function BarView({
               {chord.name}
             </text>
           ))}
+          {playheadLine(2, height - 2)}
+        </svg>
+      </div>
+    );
+  }
+
+  if (mode === "notes" && track.isPercussion) {
+    const bottomY = STAFF_TOP_STEPS * (STAFF_GAP / 2) + 6;
+    const height = bottomY + STAFF_BOTTOM_STEPS * (STAFF_GAP / 2) + 6;
+    const hits = drawPercussionStaff(track, measureIndex, measure);
+    const y = (step: number) => bottomY - step * (STAFF_GAP / 2);
+    return (
+      <div className="tab-bar">
+        <div className="tab-bar-number">{label}</div>
+        <svg viewBox={`0 0 ${BAR_WIDTH} ${height}`} role="img" aria-label={label}>
+          {[0, 2, 4, 6, 8].map((step) => (
+            <line key={step} className="tab-string" x1={0} x2={BAR_WIDTH} y1={y(step)} y2={y(step)} />
+          ))}
+          <line className="tab-barline" x1={0} x2={0} y1={y(8)} y2={y(0)} />
+          <line className="tab-barline" x1={BAR_WIDTH} x2={BAR_WIDTH} y1={y(8)} y2={y(0)} />
+          <line className="tab-barline" x1={7} x2={7} y1={y(6)} y2={y(2)} />
+          <line className="tab-barline" x1={10} x2={10} y1={y(6)} y2={y(2)} />
+          {hits.map((hit, index) => {
+            const x = barX(hit.x) + 6;
+            const ny = y(hit.step);
+            const ledgerSteps: number[] = [];
+            if (hit.step >= 10) for (let st = 10; st <= hit.step; st += 2) ledgerSteps.push(st);
+            if (hit.step <= -2) for (let st = -2; st >= hit.step; st -= 2) ledgerSteps.push(st);
+            return (
+              <g key={index}>
+                {ledgerSteps.map((st) => (
+                  <line key={st} className="tab-string" x1={x - 7} x2={x + 7} y1={y(st)} y2={y(st)} />
+                ))}
+                {hit.head === "x" ? (
+                  <g className="tab-drum-x">
+                    <line x1={x - 3.8} x2={x + 3.8} y1={ny - 3.8} y2={ny + 3.8} />
+                    <line x1={x - 3.8} x2={x + 3.8} y1={ny + 3.8} y2={ny - 3.8} />
+                  </g>
+                ) : (
+                  <ellipse className="tab-head" cx={x} cy={ny} rx={4.6} ry={3.6} />
+                )}
+                {hit.length < 4 ? (
+                  <line className="tab-stem" x1={x + 4.3} x2={x + 4.3} y1={ny} y2={ny - 22} />
+                ) : null}
+              </g>
+            );
+          })}
           {playheadLine(2, height - 2)}
         </svg>
       </div>
@@ -633,7 +681,7 @@ export function TabWidget({ songView, getPositionSeconds }: Props) {
         <div className="tab-field">
           <span>{STRINGS.tabsMode}</span>
           <div className="tab-stepper">
-            {modeButton("tab", STRINGS.tabsModeTab)}
+            {modeButton("tab", baseTrack?.isPercussion ? STRINGS.tabsModePads : STRINGS.tabsModeTab)}
             {modeButton("notes", STRINGS.tabsModeNotes)}
             {modeButton("chords", STRINGS.tabsModeChords)}
           </div>
