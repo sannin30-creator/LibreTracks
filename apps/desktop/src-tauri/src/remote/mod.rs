@@ -193,6 +193,21 @@ async fn run_remote_command_bridge(
             continue;
         }
 
+        // Tablatures stored in the project: read the sidecar and publish it.
+        // A short lock, off the serialized command path (no audio involved).
+        if matches!(&command, RemoteCommand::RequestSongTabs) {
+            let tabs_text = {
+                let state = app.state::<DesktopState>();
+                let text = match state.session.lock() {
+                    Ok(session) => session.read_song_tabs().unwrap_or_default(),
+                    Err(_) => String::new(),
+                };
+                text
+            };
+            handle.publish_song_tabs(&tabs_text);
+            continue;
+        }
+
         // Video live control (paso 13): no session involved.
         if let RemoteCommand::VideoLiveAction { action } = &command {
             #[cfg(not(any(target_os = "android", target_os = "ios")))]
@@ -435,7 +450,9 @@ async fn run_remote_command_bridge(
                 handle.publish_settings(&next_settings);
                 session.snapshot_with_sync(&state.audio)
             }
-            RemoteCommand::RequestPadsCatalog | RemoteCommand::VideoLiveAction { .. } => {
+            RemoteCommand::RequestPadsCatalog
+            | RemoteCommand::RequestSongTabs
+            | RemoteCommand::VideoLiveAction { .. } => {
                 unreachable!("handled before session lock")
             }
             RemoteCommand::Ping => continue,

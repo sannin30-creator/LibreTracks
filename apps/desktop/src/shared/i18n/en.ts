@@ -3276,7 +3276,7 @@ const en = {
       title: "Edit",
       heading: "{{name}} · Edit",
       close: "Leave edit mode",
-      modes: { label: "Edit modes", song: "Song", sections: "Sections", arrangement: "Arrangement", tracks: "Tracks", lanes: "Lanes", automation: "Automation", midi: "MIDI", video: "Video", lyrics: "Lyrics" },
+      modes: { label: "Edit modes", song: "Song", sections: "Sections", arrangement: "Arrangement", tracks: "Tracks", lanes: "Lanes", automation: "Automation", midi: "MIDI", video: "Video", lyrics: "Lyrics", tabs: "Tabs" },
       songSettings: "{{name}} settings",
       keySection: "Key",
       key: "Original key",
@@ -4434,6 +4434,26 @@ const en = {
       link: "Link songs…",
       refresh: "Refresh",
     },
+  },
+  projectTabs: {
+    intro:
+      "Add the Guitar Pro 5 files (.gp5) of this song and link each tab track to a track of the project. The tabs are saved in the project folder and every connected Remote shows them, so nobody has to load files on the phone.",
+    files: "Files",
+    addFile: "Add .gp5 file…",
+    removeFile: "Remove",
+    noFiles: "This song has no tablature yet.",
+    tracksCount: "Tracks: {{count}}",
+    bindingsTitle: "Tab for each project track",
+    autoMatch: "Match automatically",
+    clearLinks: "Clear links",
+    bindingsHelp:
+      "Choose, for each track of the project (acoustic guitar, bass, drums…), the track of the Guitar Pro file that belongs to it. Automatic matching only suggests: check every row.",
+    noTab: "— none —",
+    remoteHint:
+      "On the Remote (phone or browser) open the Tablature widget: pick «My project track» and its tab appears. Notes and chords views, tuning and strings are chosen there.",
+    badFile: "Could not read this file. Save it as Guitar Pro 5 (.gp5) and try again.",
+    saveFailed: "Could not save the tablature in the project: {{error}}",
+    loadFailed: "Could not read the tablature of the project.",
   },
 } as const;
 

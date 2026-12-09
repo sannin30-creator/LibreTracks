@@ -9,7 +9,8 @@ import {
 
 import { getRemoteStrings } from "./i18n";
 import { lyricsRegionAt } from "./lyricsWidget";
-import { parseGp5, type TabSong, type TabTrack } from "./tabs/gp5";
+import { parseGp5, type TabSong, type TabTrack } from "@libretracks/shared/tabs/gp5";
+import { parseProjectTabs } from "@libretracks/shared/tabs/projectTabs";
 import {
   DRUM_LANES,
   TUNING_PRESETS,
@@ -32,13 +33,15 @@ import {
   type ChordLabel,
   type TabSourceRef,
   type TabTrackInfo,
-} from "./tabs/tabLogic";
+} from "@libretracks/shared/tabs/tabLogic";
 
 const STRINGS = getRemoteStrings();
 const POLL_MS = 100;
 const OLD_STORAGE_PREFIX = "libretracks.remote.tab.";
 const FILES_PREFIX = "libretracks.remote.tabfiles.";
 const FILE_PREFIX = "libretracks.remote.tabfile.";
+/** Ids of files that come from the project (tabs.json) start with this; phone-local ones never do. */
+const PROJECT_FILE_PREFIX = "p:";
 const SETTINGS_PREFIX = "libretracks.remote.tabsettings.";
 const MAX_FILE_BYTES = 8 * 1024 * 1024;
 
@@ -382,9 +385,13 @@ function presetIdOf(tuning: readonly number[] | undefined): string {
 type Props = {
   songView: SongView | null;
   getPositionSeconds: () => number;
+  /** Text of the project's tabs.json as sent by the host (null = not received yet). */
+  projectTabsText: string | null;
+  /** Asks the host for the project's tablatures (must be a stable function). */
+  requestProjectTabs: () => void;
 };
 
-export function TabWidget({ songView, getPositionSeconds }: Props) {
+export function TabWidget({ songView, getPositionSeconds, projectTabsText, requestProjectTabs }: Props) {
   const [region, setRegion] = useState<SongRegionSummary | null>(null);
   const [files, setFiles] = useState<TabFileMeta[]>([]);
   const [song, setSong] = useState<TabSong | null>(null);
@@ -415,6 +422,40 @@ export function TabWidget({ songView, getPositionSeconds }: Props) {
   }, [getPositionSeconds]);
 
   const regionId = region?.id ?? null;
+
+  // Tablatures that live in the PROJECT (added on the computer): the host sends tabs.json.
+  const requestRef = useRef(requestProjectTabs);
+  requestRef.current = requestProjectTabs;
+  useEffect(() => {
+    requestRef.current();
+    const timer = window.setInterval(() => requestRef.current(), 15000);
+    return () => window.clearInterval(timer);
+  }, []);
+  const projectTabs = useMemo(() => parseProjectTabs(projectTabsText), [projectTabsText]);
+  const projectSong = regionId ? projectTabs.songs[regionId] : undefined;
+  const projectFiles = useMemo<TabFileMeta[]>(
+    () =>
+      (projectSong?.files ?? []).map((file) => ({
+        id: PROJECT_FILE_PREFIX + file.id,
+        name: file.name,
+        tracks: file.tracks,
+      })),
+    [projectSong],
+  );
+  const projectBindings = useMemo<Record<string, TabSourceRef>>(() => {
+    const bindings: Record<string, TabSourceRef> = {};
+    for (const [projectTrackId, ref] of Object.entries(projectSong?.trackTabs ?? {})) {
+      bindings[projectTrackId] = { fileId: PROJECT_FILE_PREFIX + ref.fileId, track: ref.track };
+    }
+    return bindings;
+  }, [projectSong]);
+  const allFiles = useMemo(() => [...projectFiles, ...files], [projectFiles, files]);
+  // Links made in the project, plus this phone's own (the phone's win).
+  const allTrackTabs = useMemo(
+    () => ({ ...projectBindings, ...settings.trackTabs }),
+    [projectBindings, settings.trackTabs],
+  );
+
   useEffect(() => {
     setMessage(null);
     if (!regionId) {
@@ -422,26 +463,31 @@ export function TabWidget({ songView, getPositionSeconds }: Props) {
       setSong(null);
       return;
     }
-    const list = readFileList(regionId);
-    const stored = readSettings(regionId);
-    const fileId = list.some((item) => item.id === stored.fileId) ? stored.fileId : (list[0]?.id ?? "");
-    setFiles(list);
-    setSettings({ ...stored, fileId });
+    setFiles(readFileList(regionId));
+    setSettings(readSettings(regionId));
   }, [regionId]);
 
   // The tab of the project track the player picked ("mine") wins over the manual file/track choice.
-  const mineSource = settings.mine ? settings.trackTabs[settings.mine] : undefined;
-  const mineActive = mineSource !== undefined && files.some((item) => item.id === mineSource.fileId);
-  const fileId = mineActive && mineSource ? mineSource.fileId : settings.fileId;
+  const mineSource = settings.mine ? allTrackTabs[settings.mine] : undefined;
+  const mineActive = mineSource !== undefined && allFiles.some((item) => item.id === mineSource.fileId);
+  const requestedFileId = allFiles.some((item) => item.id === settings.fileId)
+    ? settings.fileId
+    : (allFiles[0]?.id ?? "");
+  const fileId = mineActive && mineSource ? mineSource.fileId : requestedFileId;
   const wantedTrack = mineActive && mineSource ? mineSource.track : settings.track;
   useEffect(() => {
     if (!regionId || !fileId) {
       setSong(null);
       return;
     }
+    if (fileId.startsWith(PROJECT_FILE_PREFIX)) {
+      const file = projectSong?.files.find((item) => PROJECT_FILE_PREFIX + item.id === fileId);
+      setSong(file ? unpackTab(file.data) : null);
+      return;
+    }
     const raw = storageGet(FILE_PREFIX + regionId + "." + fileId);
     setSong(raw ? unpackTab(raw) : null);
-  }, [regionId, fileId]);
+  }, [regionId, fileId, projectSong]);
 
   const tempoSignature = songView
     ? songView.tempoMarkers.map((marker) => `${marker.startSeconds}:${marker.bpm}:${marker.ramp ? 1 : 0}`).join("|") +
@@ -547,7 +593,8 @@ export function TabWidget({ songView, getPositionSeconds }: Props) {
   );
 
   const removeFile = useCallback(() => {
-    if (!regionId || !fileId) return;
+    // Files of the project can only be removed on the computer.
+    if (!regionId || !fileId || fileId.startsWith(PROJECT_FILE_PREFIX)) return;
     storageRemove(FILE_PREFIX + regionId + "." + fileId);
     const nextList = files.filter((item) => item.id !== fileId);
     storageSet(FILES_PREFIX + regionId, JSON.stringify(nextList));
@@ -589,24 +636,25 @@ export function TabWidget({ songView, getPositionSeconds }: Props) {
 
   const projectTracks: TrackSummary[] = (songView?.tracks ?? []).filter((item) => item.kind !== "folder");
   const boundProjectTracks = projectTracks.filter((item) => {
-    const ref = settings.trackTabs[item.id];
-    return ref !== undefined && files.some((file) => file.id === ref.fileId);
+    const ref = allTrackTabs[item.id];
+    return ref !== undefined && allFiles.some((file) => file.id === ref.fileId);
   });
   // For the track list: which project tracks use each tab track.
   const ownersOf = (fileKey: string, index: number): string =>
     projectTracks
       .filter((item) => {
-        const ref = settings.trackTabs[item.id];
+        const ref = allTrackTabs[item.id];
         return ref !== undefined && ref.fileId === fileKey && ref.track === index;
       })
       .map((item) => item.name)
       .join(", ");
-  const sourceOptions = files.flatMap((file) =>
+  const sourceOptions = allFiles.flatMap((file) =>
     (file.tracks ?? []).map((info, index) => ({
       value: `${file.id}:${index}`,
-      label: `${files.length > 1 ? file.name + " · " : ""}${info.name || `#${index + 1}`}`,
+      label: `${allFiles.length > 1 ? file.name + " · " : ""}${info.name || `#${index + 1}`}`,
     })),
   );
+  const currentFileFromProject = fileId.startsWith(PROJECT_FILE_PREFIX);
   const tuningPreset = presetIdOf(customTuning);
   const stringCount = customTuning ? customTuning.length : track.stringCount;
   const editableTuning = customTuning ?? baseTrack?.tuning ?? [];
@@ -646,14 +694,14 @@ export function TabWidget({ songView, getPositionSeconds }: Props) {
             </select>
           </label>
         ) : null}
-        {files.length > 1 ? (
+        {allFiles.length > 1 ? (
           <label className="tab-field">
             <span>{STRINGS.tabsFile}</span>
             <select
               value={fileId}
               onChange={(event) => changeSettings({ fileId: event.target.value, track: -1, mine: "" })}
             >
-              {files.map((item) => (
+              {allFiles.map((item) => (
                 <option key={item.id} value={item.id}>
                   {item.name}
                 </option>
@@ -808,7 +856,13 @@ export function TabWidget({ songView, getPositionSeconds }: Props) {
           <button type="button" className="tab-button tab-button-small" onClick={() => fileInputRef.current?.click()}>
             {STRINGS.tabsAddFile}
           </button>
-          <button type="button" className="tab-button tab-button-small" onClick={removeFile}>
+          <button
+            type="button"
+            className="tab-button tab-button-small"
+            onClick={removeFile}
+            disabled={currentFileFromProject}
+            title={currentFileFromProject ? STRINGS.tabsProjectFile : undefined}
+          >
             {STRINGS.tabsRemoveFile}
           </button>
         </div>
@@ -820,9 +874,10 @@ export function TabWidget({ songView, getPositionSeconds }: Props) {
               className="tab-button tab-button-small"
               onClick={() =>
                 changeSettings({
+                  // Tracks linked in the project keep their link: only the others are guessed.
                   trackTabs: autoMatchTracks(
-                    projectTracks,
-                    files.flatMap((file) => (file.tracks ? [{ id: file.id, tracks: file.tracks }] : [])),
+                    projectTracks.filter((item) => projectBindings[item.id] === undefined),
+                    allFiles.flatMap((file) => (file.tracks ? [{ id: file.id, tracks: file.tracks }] : [])),
                   ),
                 })
               }
@@ -840,12 +895,15 @@ export function TabWidget({ songView, getPositionSeconds }: Props) {
           <p className="tab-hint">{STRINGS.tabsBindHelp}</p>
           {projectTracks.length === 0 ? <p className="tab-hint">{STRINGS.tabsBindNoTracks}</p> : null}
           {projectTracks.map((item) => {
-            const ref = settings.trackTabs[item.id];
+            const ref = allTrackTabs[item.id];
             const value = ref ? `${ref.fileId}:${ref.track}` : "";
+            const fromProject = projectBindings[item.id] !== undefined;
             return (
               <label className="tab-binding-row" key={item.id}>
                 <span className="tab-binding-name">{item.name}</span>
                 <select
+                  disabled={fromProject}
+                  title={fromProject ? STRINGS.tabsProjectLink : undefined}
                   value={sourceOptions.some((option) => option.value === value) ? value : ""}
                   onChange={(event) => {
                     const chosen = event.target.value;

@@ -165,6 +165,8 @@ type RemoteSyncState = {
   songView: SongView | null;
   settings: AppSettings | null;
   padsCatalog: PadsCatalog | null;
+  /** Text of the project's tabs.json (tablatures), as the host sends it. */
+  projectTabsText: string | null;
   meters: Record<string, AudioMeterLevel>;
   /** The visual clock, and the ONLY record of when a snapshot landed: the
    * arrival time lives inside the anchor. Folded forward on every snapshot so a
@@ -174,6 +176,7 @@ type RemoteSyncState = {
   setSongView: (songView: SongView | null) => void;
   setSettings: (settings: AppSettings) => void;
   setPadsCatalog: (catalog: PadsCatalog) => void;
+  setProjectTabsText: (text: string | null) => void;
   setMeters: (meters: AudioMeterLevel[]) => void;
 };
 
@@ -439,6 +442,7 @@ const useRemoteSyncStore = create<RemoteSyncState>()(
     songView: null,
     settings: null,
     padsCatalog: null,
+    projectTabsText: null,
     meters: {},
     visualAnchor: idleRemoteAnchor(performance.now()),
     setSnapshot: (snapshot) => {
@@ -463,6 +467,9 @@ const useRemoteSyncStore = create<RemoteSyncState>()(
     },
     setPadsCatalog: (padsCatalog) => {
       set({ padsCatalog });
+    },
+    setProjectTabsText: (projectTabsText) => {
+      set({ projectTabsText });
     },
     setMeters: (meters) => {
       set({
@@ -956,6 +963,7 @@ function useRemoteBridge() {
         useRemoteConnectionStore.getState().setConnection(socket, "connected");
         useRedundancyNoticeStore.getState().connected();
         socket.send(JSON.stringify({ cmd: "requestPadsCatalog" }));
+        socket.send(JSON.stringify({ cmd: "requestSongTabs" }));
       });
 
       socket.addEventListener("message", (event) => {
@@ -990,6 +998,13 @@ function useRemoteBridge() {
 
         if (message.event === "settings") {
           useRemoteSyncStore.getState().setSettings(message.payload as AppSettings);
+          return;
+        }
+
+        if (message.event === "songTabs") {
+          useRemoteSyncStore
+            .getState()
+            .setProjectTabsText(typeof message.payload === "string" ? message.payload : null);
           return;
         }
 
@@ -3289,9 +3304,21 @@ function LyricsWidgetLive() {
   );
 }
 
+function requestSongTabs() {
+  sendCommand({ cmd: "requestSongTabs" });
+}
+
 function TabWidgetLive() {
   const songView = useRemoteSyncStore((state) => state.songView);
-  return <TabWidget songView={songView} getPositionSeconds={readRemotePositionSeconds} />;
+  const projectTabsText = useRemoteSyncStore((state) => state.projectTabsText);
+  return (
+    <TabWidget
+      songView={songView}
+      getPositionSeconds={readRemotePositionSeconds}
+      projectTabsText={projectTabsText}
+      requestProjectTabs={requestSongTabs}
+    />
+  );
 }
 
 function useActiveRegionId(): string | null {

@@ -3308,7 +3308,7 @@ const es = {
       title: "Editar",
       heading: "{{name}} · Editar",
       close: "Salir de la edición",
-      modes: { label: "Modos de edición", song: "Canción", sections: "Secciones", arrangement: "Arreglo", tracks: "Pistas", lanes: "Carriles", automation: "Automatismos", midi: "MIDI", video: "Vídeo", lyrics: "Letra" },
+      modes: { label: "Modos de edición", song: "Canción", sections: "Secciones", arrangement: "Arreglo", tracks: "Pistas", lanes: "Carriles", automation: "Automatismos", midi: "MIDI", video: "Vídeo", lyrics: "Letra", tabs: "Tablatura" },
       songSettings: "Ajustes de {{name}}",
       keySection: "Tono",
       key: "Tono original",
@@ -4466,6 +4466,26 @@ const es = {
       link: "Vincular canciones…",
       refresh: "Refrescar",
     },
+  },
+  projectTabs: {
+    intro:
+      "Añade los archivos Guitar Pro 5 (.gp5) de esta canción y vincula cada pista de la tablatura con una pista del proyecto. Las tablaturas se guardan en la carpeta del proyecto y cada Remote conectado las muestra: nadie tiene que cargar archivos en el móvil.",
+    files: "Archivos",
+    addFile: "Añadir archivo .gp5…",
+    removeFile: "Quitar",
+    noFiles: "Esta canción aún no tiene tablatura.",
+    tracksCount: "Pistas: {{count}}",
+    bindingsTitle: "Tablatura de cada pista del proyecto",
+    autoMatch: "Emparejar automáticamente",
+    clearLinks: "Quitar vínculos",
+    bindingsHelp:
+      "Elige, para cada pista del proyecto (guitarra acústica, bajo, batería…), la pista del archivo Guitar Pro que le corresponde. El emparejamiento automático sólo sugiere: revisa cada fila.",
+    noTab: "— ninguna —",
+    remoteHint:
+      "En el Remote (móvil o navegador) abre el widget Tablatura: elige «Mi pista del proyecto» y aparece su tablatura. Allí se eligen las vistas de notas y acordes, la afinación y las cuerdas.",
+    badFile: "No se pudo leer este archivo. Guárdalo como Guitar Pro 5 (.gp5) e inténtalo de nuevo.",
+    saveFailed: "No se pudo guardar la tablatura en el proyecto: {{error}}",
+    loadFailed: "No se pudo leer la tablatura del proyecto.",
   },
 } as const;
 

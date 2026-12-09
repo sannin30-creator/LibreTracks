@@ -68,7 +68,7 @@ const setlist = {
       title: "Правка",
       heading: "{{name}} · Правка",
       close: "Выйти из режима правки",
-      modes: { label: "Режимы правки", song: "Песня", sections: "Части", arrangement: "Аранжировка", tracks: "Дорожки", lanes: "Полосы", automation: "Автоматизация", midi: "MIDI", video: "Видео", lyrics: "Текст" },
+      modes: { label: "Режимы правки", song: "Песня", sections: "Части", arrangement: "Аранжировка", tracks: "Дорожки", lanes: "Полосы", automation: "Автоматизация", midi: "MIDI", video: "Видео", lyrics: "Текст", tabs: "Табулатура" },
       songSettings: "Настройки: {{name}}",
       keySection: "Тональность",
       key: "Исходная тональность",

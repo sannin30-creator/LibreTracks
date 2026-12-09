@@ -61,6 +61,7 @@ use crate::infra::settings::AppSettings;
 pub(crate) mod arrangement;
 mod audio_prep;
 mod charts;
+pub(crate) mod tabs;
 mod lyrics_edit;
 mod covers;
 mod disk_space_notice;

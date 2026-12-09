@@ -6,6 +6,7 @@ import live from "./ru/live";
 import menus from "./ru/menus";
 import rhythm from "./ru/rhythm";
 import setlist from "./ru/setlist";
+import projectTabs from "./ru/projectTabs";
 import settings1 from "./ru/settings1";
 import arrangement from "./ru/arrangement";
 import shortcuts from "./ru/shortcuts";
@@ -74,6 +75,7 @@ const ru = mergeDeep(
   rhythm as Dict,
   live as Dict,
   setlist as Dict,
+  projectTabs as Dict,
   settings1 as Dict,
   settings2 as Dict,
   messages as Dict,

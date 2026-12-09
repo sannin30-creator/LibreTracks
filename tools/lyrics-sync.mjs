@@ -320,7 +320,7 @@ function cmdApply() {
 }
 
 function loadTabTools() {
-  const dir = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'apps', 'remote', 'src', 'tabs');
+  const dir = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'packages', 'shared', 'src', 'tabs');
   const strip = (file) => m.stripTypeScriptTypes(fs.readFileSync(path.join(dir, file), 'utf8'), { mode: 'strip' }).replace(/^import .*$/mg, '').replace(/^export /mg, '');
   return new Function(strip('gp5.ts') + '\n' + strip('tabLogic.ts') + '\nreturn { parseGp5, buildChordMap, defaultChordTracks };')();
 }

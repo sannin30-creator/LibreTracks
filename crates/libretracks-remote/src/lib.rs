@@ -167,6 +167,8 @@ pub enum RemoteCommand {
     },
     /// Ask Desktop to publish the ambient-pad catalog to connected remotes.
     RequestPadsCatalog,
+    /// Ask Desktop to publish the tablatures stored in the project (`tabs.json`).
+    RequestSongTabs,
     /// Video live control (paso 13): `black`, `fadeBlack`, `idle`, `output`.
     VideoLiveAction {
         action: String,
@@ -180,6 +182,8 @@ enum ServerEvent {
     SongView(Value),
     Settings(Value),
     PadsCatalog(Value),
+    /// The project's tablatures (`tabs.json` text as a JSON string).
+    SongTabs(Value),
     Meters(Vec<u8>),
     /// Redundancy (step 17): where the backup's remote is, and whether it
     /// took over.
@@ -317,6 +321,14 @@ impl RemoteServerHandle {
                 cache.latest_pads_catalog = Some(value.clone());
             }
             let _ = self.events_tx.send(ServerEvent::PadsCatalog(value));
+        }
+    }
+
+    /// Tablatures of the project, as the text of `tabs.json` (a JSON string:
+    /// the remote parses it). Not cached: remotes ask for it when they need it.
+    pub fn publish_song_tabs<T: Serialize>(&self, tabs: &T) {
+        if let Ok(value) = serde_json::to_value(tabs) {
+            let _ = self.events_tx.send(ServerEvent::SongTabs(value));
         }
     }
 
@@ -547,6 +559,17 @@ async fn handle_socket(socket: WebSocket, state: AppState) {
                         ))
                         .await;
                 }
+                Ok(ServerEvent::SongTabs(payload)) => {
+                    let _ = sender
+                        .send(Message::Text(
+                            serde_json::to_string(&OutboundEnvelope {
+                                event: "songTabs",
+                                payload,
+                            })
+                            .unwrap_or_default(),
+                        ))
+                        .await;
+                }
                 Ok(ServerEvent::Meters(payload)) => {
                     if sender.send(Message::Binary(payload.into())).await.is_err() {
                         break;
@@ -661,6 +684,10 @@ mod tests {
         assert!(matches!(
             parse(r#"{"cmd":"requestPadsCatalog"}"#),
             RemoteCommand::RequestPadsCatalog
+        ));
+        assert!(matches!(
+            parse(r#"{"cmd":"requestSongTabs"}"#),
+            RemoteCommand::RequestSongTabs
         ));
         assert!(matches!(
             parse(r#"{"cmd":"cancelMarkerJump"}"#),

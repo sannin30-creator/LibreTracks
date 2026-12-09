@@ -519,6 +519,7 @@ impl DesktopSession {
             &library_file_paths,
         )?;
         write_library_manifest_assets(&target_song_dir, &library_assets)?;
+        super::tabs::copy_tabs_sidecar(&source_song_dir, &target_song_dir);
         save_song_to_file(&target_song_file, &song)?;
         save_automation(&target_song_dir, &self.automation)
             .map_err(|error| DesktopError::AudioCommand(error.to_string()))?;
@@ -552,6 +553,9 @@ impl DesktopSession {
             },
             SidecarFile {
                 file_name: AUTOMATION_FILE_NAME.to_string(),
+            },
+            SidecarFile {
+                file_name: super::tabs::TABS_FILE_NAME.to_string(),
             },
         ];
 

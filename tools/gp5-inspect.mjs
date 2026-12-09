@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import m from 'node:module';
 const file = process.argv[2];
 if (!file) { console.log('Укажите файл .gp5'); process.exit(1); }
-const src = m.stripTypeScriptTypes(fs.readFileSync('apps/remote/src/tabs/gp5.ts', 'utf8'), { mode: 'strip' }).replace(/^export /mg, '');
+const src = m.stripTypeScriptTypes(fs.readFileSync('packages/shared/src/tabs/gp5.ts', 'utf8'), { mode: 'strip' }).replace(/^export /mg, '');
 const { parseGp5 } = new Function(src + '\nreturn { parseGp5 };')();
 const buf = fs.readFileSync(file);
 const song = parseGp5(buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength));

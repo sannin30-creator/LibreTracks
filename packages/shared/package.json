@@ -6,6 +6,9 @@
   "type": "module",
   "exports": {
     "./models": "./src/models.ts",
+    "./tabs/gp5": "./src/tabs/gp5.ts",
+    "./tabs/tabLogic": "./src/tabs/tabLogic.ts",
+    "./tabs/projectTabs": "./src/tabs/projectTabs.ts",
     "./desktopApi": "./src/desktopApi.ts",
     "./timelineMath": "./src/timelineMath.ts",
     "./meterBallistics": "./src/meterBallistics.ts",

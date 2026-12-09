@@ -1136,6 +1136,16 @@ export async function setSongRegionChart(
   return invokeCommand<TransportSnapshot>("set_song_region_chart", { regionId, chart });
 }
 
+/** Text of the project's `tabs.json` (tablatures); empty when there are none. */
+export function getSongTabs() {
+  return invokeCommand<string>("get_song_tabs");
+}
+
+/** Saves `tabs.json` in the project folder; an empty text removes it. */
+export function setSongTabs(json: string) {
+  return invokeCommand<void>("set_song_tabs", { json });
+}
+
 export function setSongRegionCover(regionId: string, coverImage: string | null) {
   return invokeCommand<TransportSnapshot>("set_song_region_cover", { regionId, coverImage });
 }

@@ -693,6 +693,8 @@ pub fn run() {
             commands::timeline::update_song_region_key,
             commands::timeline::set_song_region_compact_width,
             commands::charts::set_song_region_chart,
+            commands::tabs::get_song_tabs,
+            commands::tabs::set_song_tabs,
             commands::lyrics::lyrics_get_config,
             commands::lyrics::lyrics_save_config,
             commands::lyrics::lyrics_probe,
